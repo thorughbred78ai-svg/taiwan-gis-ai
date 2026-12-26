@@ -6,6 +6,7 @@
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 use axum::{extract::{Path, State}, http::StatusCode, response::{Html, IntoResponse}, routing::{get, post}, Json, Router};
+mod i18n_layers;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
@@ -43,9 +44,11 @@ fn normalize_layers(realtime: &Value, tycg: &Value) -> Value {
     let mut layers = Vec::new();
     if let Some(cols) = realtime.get("collections").and_then(|v| v.as_array()) {
         for c in cols {
+            let (lid,ltitle,lsrc,lcat)=(c.get("id").and_then(|v|v.as_str()).unwrap_or(""),c.get("title").and_then(|v|v.as_str()).unwrap_or(""),c.get("source_name").and_then(|v|v.as_str()).unwrap_or(""),c.get("category").and_then(|v|v.as_str()).unwrap_or(""));
             layers.push(json!({
-                "id": c.get("id"), "title": c.get("title"), "category": c.get("category"),
-                "kind": "realtime", "source": c.get("source_name"), "source_url": c.get("source_url"),
+                "id": c.get("id"), "title": c.get("title"), "title_en": i18n_layers::title_en(lid,ltitle),
+                "category": c.get("category"), "category_en": i18n_layers::category_en(lcat),
+                "kind": "realtime", "source": c.get("source_name"), "source_en": i18n_layers::source_en(lsrc), "source_url": c.get("source_url"),
                 "description": c.get("description"), "auth": c.get("auth"),
                 "geojson_url": c.get("geojson_url"), "geometry_type": c.get("geometry_type"),
             }));
@@ -54,9 +57,11 @@ fn normalize_layers(realtime: &Value, tycg: &Value) -> Value {
     if let Some(ds) = tycg.get("datasets").and_then(|v| v.as_array()) {
         for d in ds {
             let pid = d.get("pid").and_then(|v| v.as_str()).unwrap_or("");
+            let (ltitle,lsrc,lcat)=(d.get("title").and_then(|v|v.as_str()).unwrap_or(""),d.get("org").and_then(|v|v.as_str()).unwrap_or(""),d.get("group").and_then(|v|v.as_str()).unwrap_or(""));
             layers.push(json!({
-                "id": format!("tycg:{pid}"), "title": d.get("title"), "category": d.get("group"),
-                "kind": "taoyuan", "source": d.get("org"), "source_url": Value::Null,
+                "id": format!("tycg:{pid}"), "title": d.get("title"), "title_en": i18n_layers::title_en(&format!("tycg:{pid}"),ltitle),
+                "category": d.get("group"), "category_en": i18n_layers::category_en(lcat),
+                "kind": "taoyuan", "source": d.get("org"), "source_en": i18n_layers::source_en(lsrc), "source_url": Value::Null,
                 "description": format!("桃園開放資料，更新頻率 {}", d.get("update_freq").and_then(|v| v.as_str()).unwrap_or("")),
                 "auth": "none",
                 "geojson_url": format!("{HUB}/api/v1/tycg/{pid}.geojson"),
@@ -277,7 +282,7 @@ async fn main() {
     let app = Router::new()
         .route("/", get(|| async { Html(INDEX) }))
         .route("/healthz", get(|State(s): State<AppState>| async move { s.touch();
-            Json(json!({"status":"ok","service":"taiwan-gis-ai","version":"1.0.0","hub":HUB,"ollama":OLLAMA,"models":MODELS})) }))
+            Json(json!({"status":"ok","service":"taiwan-gis-ai","version":"1.0.1","hub":HUB,"ollama":OLLAMA,"models":MODELS})) }))
         .route("/api/layers", get(|State(s): State<AppState>| async move { s.touch();
             match get_layers(&s, false).await {
                 Ok(v) => (StatusCode::OK, Json(v)),

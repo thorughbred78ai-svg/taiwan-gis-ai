@@ -36,15 +36,15 @@ function render(){const t=T[lang];document.getElementById('t-title').textContent
 document.getElementById('t-layers').textContent=t.layers;document.getElementById('t-ask').textContent=t.ask;
 document.getElementById('t-stats').textContent=t.stats;document.getElementById('t-report').textContent=lang==='zh'?'自動摘要 / 報告':'Auto summary / Report';document.getElementById('report').textContent=lang==='zh'?'產生報告':'Generate report';document.getElementById('t-note').textContent=t.note;
 document.getElementById('ask').textContent=t.btn;document.getElementById('q').placeholder=lang==='zh'?'搜尋圖層':'Search layers';document.getElementById('question').placeholder=lang==='zh'?'例如：現在有哪些氣象警特報？':'e.g. What weather warnings are active now?';document.querySelector('#rkind option[value=realtime]').textContent=lang==='zh'?'即時警報摘要':'Realtime alert summary';document.querySelector('#rkind option[value=daily]').textContent=lang==='zh'?'每日報告':'Daily report';document.title=t.title;document.getElementById('lang').textContent=lang==='zh'?'English':'繁體中文';
-document.getElementById('sel').textContent=selected?t.sel+selected:t.none;
+const selLayer=layers.find(l=>l.id===selected);document.getElementById('sel').textContent=selected?t.sel+(selLayer?(lang==='zh'?selLayer.title:(selLayer.title_en||selLayer.title)):selected):t.none;
 const q=document.getElementById('q').value.toLowerCase();
-const list=layers.filter(l=>!q||(l.title+' '+l.category+' '+l.id).toLowerCase().includes(q));
+const list=layers.filter(l=>!q||((l.title||'')+' '+(l.title_en||'')+' '+(l.category||'')+' '+(l.category_en||'')+' '+(l.source||'')+' '+(l.source_en||'')+' '+l.id).toLowerCase().includes(q));
 document.getElementById('count').textContent=t.count(list.length);
-document.getElementById('layers').innerHTML=list.map(l=>`<div class="layer" data-id="${l.id}"><span class="badge">${l.category||''}</span>${l.title}<div class="small">${l.source||''} · ${l.kind}</div></div>`).join('');
+document.getElementById('layers').innerHTML=list.map(l=>`<div class="layer" data-id="${l.id}"><span class="badge">${lang==='zh'?(l.category||''):(l.category_en||l.category||'')}</span>${lang==='zh'?l.title:(l.title_en||l.title)}<div class="small">${lang==='zh'?(l.source||''):(l.source_en||l.source||'')} · ${l.kind}</div></div>`).join('');
 document.querySelectorAll('.layer').forEach(el=>el.onclick=async()=>{selected=el.dataset.id;render();
 document.getElementById('stats').textContent=t.loading;
 const r=await fetch('/api/layers/'+encodeURIComponent(selected)+'/stats');const d=await r.json();
-document.getElementById('stats').textContent=JSON.stringify(d.stats||d,null,2);});}
+let disp=d.stats||d;if(lang==='en'&&d.layer){disp={layer:{id:d.layer.id,title:d.layer.title_en||d.layer.title,category:d.layer.category_en,source:d.layer.source_en},stats:d.stats};}document.getElementById('stats').textContent=JSON.stringify(disp,null,2);});}
 document.getElementById('lang').onclick=()=>{lang=lang==='zh'?'en':'zh';render();};
 document.getElementById('q').oninput=render;
 document.getElementById('ask').onclick=async()=>{const t=T[lang];
