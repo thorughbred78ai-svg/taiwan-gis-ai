@@ -427,7 +427,7 @@ async fn make_report(state: &AppState, req: &ReportReq) -> Value {
         let ctx = json!({"rows": rows.iter().map(|r| json!({"title": r["title"], "source": r["source"],
             "feature_count": r["feature_count"], "delta": r["delta"], "judgeable": r["judgeable"],
             "samples": r["samples"].as_array().map(|a| a.iter().take(2).cloned().collect::<Vec<_>>())})).collect::<Vec<_>>()});
-        let prompt = format!("你是台灣 GIS 資料助理。只能根據以下實際圖層統計做{}，禁止編造數字或狀態，不得加重程度用詞（如嚴重/緊急）除非原文如此；無法判讀的圖層明說無法判讀。附來源。用繁體中文，{}。\n\n【實際資料】\n{}\n\n【摘要】",
+        let prompt = format!("你是台灣 GIS 資料助理。只能根據以下實際圖層統計做{}，禁止編造數字或狀態，不得加重程度用詞（如嚴重/緊急）除非原文如此；delta 為 0 或 null 時不得稱為新增/減少；無法判讀的圖層明說無法判讀。附來源。用繁體中文，{}。\n\n【實際資料】\n{}\n\n【摘要】",
             if kind == "daily" { "每日報告文字整理" } else { "即時警報摘要" },
             if kind == "daily" { "分段條列，含趨勢變化" } else { "3 句以內短摘要" },
             serde_json::to_string_pretty(&ctx).unwrap_or_default());
