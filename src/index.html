@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台灣 GIS + Ollama 整合層</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+header{padding:16px 20px;background:#1e293b;display:flex;justify-content:space-between;align-items:center}
+main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:#1e293b;border-radius:12px;padding:16px}button{background:#0ea5e9;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;box-sizing:border-box;margin:6px 0}
+.layer{padding:8px;border-bottom:1px solid #334155;cursor:pointer}.layer:hover{background:#334155}
+.badge{background:#0369a1;border-radius:6px;padding:2px 8px;font-size:12px;margin-right:6px}
+pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;padding:12px;border-radius:8px;max-height:420px;overflow:auto}
+.small{color:#94a3b8;font-size:13px}</style></head><body>
+<header><h2 id="t-title">台灣 GIS + 本機 Ollama 整合層</h2><button id="lang">English</button></header>
+<main>
+<section class="card"><h3 id="t-layers">圖層清單</h3>
+<input id="q" placeholder="搜尋圖層 / Search layers">
+<div id="count" class="small"></div><div id="layers" style="max-height:520px;overflow:auto"></div></section>
+<section class="card"><h3 id="t-ask">自然語言問答（只依實際圖層資料）</h3>
+<select id="model"><option>qwen3.5:0.8b</option><option>qwen3.5:2b</option></select>
+<textarea id="question" rows="3" placeholder="例如：現在有哪些氣象警特報？"></textarea>
+<button id="ask">送出問題</button> <span id="sel" class="small"></span>
+<pre id="answer"></pre>
+<h3 id="t-stats">圖層統計</h3><pre id="stats"></pre>
+<p class="small" id="t-note">AI 依圖層資料摘要，需專業判斷；無資料明示無法判讀，非官方警報。資料不出本機。</p>
+</section></main>
+<script>
+let lang='zh',layers=[],selected=null;
+const T={zh:{title:'台灣 GIS + 本機 Ollama 整合層',layers:'圖層清單',ask:'自然語言問答（只依實際圖層資料）',stats:'圖層統計',note:'AI 依圖層資料摘要，需專業判斷；無資料明示無法判讀，非官方警報。資料不出本機。',btn:'送出問題',sel:'已選圖層：',none:'未選圖層（依問題自動找相關圖層）',loading:'查詢中…',count:n=>`共 ${n} 圖層（RustGIS Hub）`},
+en:{title:'Taiwan GIS + Local Ollama Integration',layers:'Layers',ask:'Natural-language Q&A (layer data only)',stats:'Layer statistics',note:'AI summary from layer data; professional judgement required; unjudgeable when no data; not an official alert. Data stays local.',btn:'Ask',sel:'Selected: ',none:'No layer selected (auto-match by question)',loading:'Loading…',count:n=>`${n} layers (RustGIS Hub)`}};
+function render(){const t=T[lang];document.getElementById('t-title').textContent=t.title;
+document.getElementById('t-layers').textContent=t.layers;document.getElementById('t-ask').textContent=t.ask;
+document.getElementById('t-stats').textContent=t.stats;document.getElementById('t-note').textContent=t.note;
+document.getElementById('ask').textContent=t.btn;document.getElementById('lang').textContent=lang==='zh'?'English':'繁體中文';
+document.getElementById('sel').textContent=selected?t.sel+selected:t.none;
+const q=document.getElementById('q').value.toLowerCase();
+const list=layers.filter(l=>!q||(l.title+' '+l.category+' '+l.id).toLowerCase().includes(q));
+document.getElementById('count').textContent=t.count(list.length);
+document.getElementById('layers').innerHTML=list.map(l=>`<div class="layer" data-id="${l.id}"><span class="badge">${l.category||''}</span>${l.title}<div class="small">${l.source||''} · ${l.kind}</div></div>`).join('');
+document.querySelectorAll('.layer').forEach(el=>el.onclick=async()=>{selected=el.dataset.id;render();
+document.getElementById('stats').textContent=t.loading;
+const r=await fetch('/api/layers/'+encodeURIComponent(selected)+'/stats');const d=await r.json();
+document.getElementById('stats').textContent=JSON.stringify(d.stats||d,null,2);});}
+document.getElementById('lang').onclick=()=>{lang=lang==='zh'?'en':'zh';render();};
+document.getElementById('q').oninput=render;
+document.getElementById('ask').onclick=async()=>{const t=T[lang];
+document.getElementById('answer').textContent=t.loading;
+const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({question:document.getElementById('question').value,layer_id:selected,model:document.getElementById('model').value})});
+const d=await r.json();
+document.getElementById('answer').textContent=(d.answer||JSON.stringify(d))+'\n\n'+(d.sources?JSON.stringify(d.sources,null,2):'');};
+fetch('/api/layers').then(r=>r.json()).then(d=>{layers=d.layers||[];render();});
+</script></body></html>
