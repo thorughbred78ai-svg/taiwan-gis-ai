@@ -1,0 +1,6 @@
+[Unit]
+Description=Taiwan GIS AI daily report (zero-resident, wakes socket service)
+After=network.target
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p %h/.local/share/taiwan-gis-ai/reports && curl -s -m 300 -X POST -H "Content-Type: application/json" -d "{\"kind\":\"daily\"}" http://127.0.0.1:8931/api/report > %h/.local/share/taiwan-gis-ai/reports/report-$(date +%%Y%%m%%d-%%H%%M).json'

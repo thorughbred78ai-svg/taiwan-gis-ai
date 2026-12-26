@@ -21,6 +21,11 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;padding:12px;b
 <button id="ask">送出問題</button> <span id="sel" class="small"></span>
 <pre id="answer"></pre>
 <h3 id="t-stats">圖層統計</h3><pre id="stats"></pre>
+<h3 id="t-report">自動摘要 / 報告</h3>
+<select id="rkind"><option value="realtime">即時警報摘要</option><option value="daily">每日報告</option></select>
+<button id="report">產生報告</button>
+<button id="dl-md">Markdown</button><button id="dl-html">HTML</button><button id="dl-csv">CSV</button>
+<pre id="report-out"></pre>
 <p class="small" id="t-note">AI 依圖層資料摘要，需專業判斷；無資料明示無法判讀，非官方警報。資料不出本機。</p>
 </section></main>
 <script>
@@ -29,7 +34,7 @@ const T={zh:{title:'台灣 GIS + 本機 Ollama 整合層',layers:'圖層清單',
 en:{title:'Taiwan GIS + Local Ollama Integration',layers:'Layers',ask:'Natural-language Q&A (layer data only)',stats:'Layer statistics',note:'AI summary from layer data; professional judgement required; unjudgeable when no data; not an official alert. Data stays local.',btn:'Ask',sel:'Selected: ',none:'No layer selected (auto-match by question)',loading:'Loading…',count:n=>`${n} layers (RustGIS Hub)`}};
 function render(){const t=T[lang];document.getElementById('t-title').textContent=t.title;
 document.getElementById('t-layers').textContent=t.layers;document.getElementById('t-ask').textContent=t.ask;
-document.getElementById('t-stats').textContent=t.stats;document.getElementById('t-note').textContent=t.note;
+document.getElementById('t-stats').textContent=t.stats;document.getElementById('t-report').textContent=lang==='zh'?'自動摘要 / 報告':'Auto summary / Report';document.getElementById('report').textContent=lang==='zh'?'產生報告':'Generate report';document.getElementById('t-note').textContent=t.note;
 document.getElementById('ask').textContent=t.btn;document.getElementById('lang').textContent=lang==='zh'?'English':'繁體中文';
 document.getElementById('sel').textContent=selected?t.sel+selected:t.none;
 const q=document.getElementById('q').value.toLowerCase();
@@ -48,5 +53,15 @@ const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'applicati
 body:JSON.stringify({question:document.getElementById('question').value,layer_id:selected,model:document.getElementById('model').value})});
 const d=await r.json();
 document.getElementById('answer').textContent=(d.answer||JSON.stringify(d))+'\n\n'+(d.sources?JSON.stringify(d.sources,null,2):'');};
+let lastReport=null;
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();}
+document.getElementById('report').onclick=async()=>{document.getElementById('report-out').textContent=T[lang].loading;
+const r=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({kind:document.getElementById('rkind').value,layer_ids:selected?[selected]:null})});
+lastReport=await r.json();
+document.getElementById('report-out').textContent=(lastReport.summary||'')+'\n\n'+(lastReport.markdown||JSON.stringify(lastReport,null,2));};
+document.getElementById('dl-md').onclick=()=>lastReport&&dl('gis-report.md',lastReport.markdown,'text/markdown');
+document.getElementById('dl-html').onclick=()=>lastReport&&dl('gis-report.html',lastReport.html,'text/html');
+document.getElementById('dl-csv').onclick=()=>lastReport&&dl('gis-report.csv',lastReport.csv,'text/csv');
 fetch('/api/layers').then(r=>r.json()).then(d=>{layers=d.layers||[];render();});
 </script></body></html>

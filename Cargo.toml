@@ -1,6 +1,6 @@
 [package]
 name = "taiwan-gis-ai"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "台灣 GIS + 本機 Ollama 整合層 / Taiwan GIS + local Ollama integration layer (batch 1, not yet public)"
 license = "MIT"
