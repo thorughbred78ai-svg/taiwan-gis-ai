@@ -1,1 +1,6 @@
 target/
+data/
+*.env
+telegram/.state.json
+__pycache__/
+*.bundle

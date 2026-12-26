@@ -35,7 +35,7 @@ en:{title:'Taiwan GIS + Local Ollama Integration',layers:'Layers',ask:'Natural-l
 function render(){const t=T[lang];document.getElementById('t-title').textContent=t.title;
 document.getElementById('t-layers').textContent=t.layers;document.getElementById('t-ask').textContent=t.ask;
 document.getElementById('t-stats').textContent=t.stats;document.getElementById('t-report').textContent=lang==='zh'?'自動摘要 / 報告':'Auto summary / Report';document.getElementById('report').textContent=lang==='zh'?'產生報告':'Generate report';document.getElementById('t-note').textContent=t.note;
-document.getElementById('ask').textContent=t.btn;document.getElementById('lang').textContent=lang==='zh'?'English':'繁體中文';
+document.getElementById('ask').textContent=t.btn;document.getElementById('q').placeholder=lang==='zh'?'搜尋圖層':'Search layers';document.getElementById('question').placeholder=lang==='zh'?'例如：現在有哪些氣象警特報？':'e.g. What weather warnings are active now?';document.querySelector('#rkind option[value=realtime]').textContent=lang==='zh'?'即時警報摘要':'Realtime alert summary';document.querySelector('#rkind option[value=daily]').textContent=lang==='zh'?'每日報告':'Daily report';document.title=t.title;document.getElementById('lang').textContent=lang==='zh'?'English':'繁體中文';
 document.getElementById('sel').textContent=selected?t.sel+selected:t.none;
 const q=document.getElementById('q').value.toLowerCase();
 const list=layers.filter(l=>!q||(l.title+' '+l.category+' '+l.id).toLowerCase().includes(q));

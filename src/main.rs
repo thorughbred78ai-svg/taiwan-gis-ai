@@ -1,6 +1,6 @@
-//! taiwan-gis-ai 第1批整合層：RustGIS Hub 圖層 + 本機 Ollama 問答。
+//! taiwan-gis-ai 整合層：RustGIS Hub 圖層 + 本機 Ollama 問答。
 //! 原則：只依實際圖層資料回答、附來源、無資料明示無法判讀不編造；
-//! 操作白名單，危險操作需 confirm=true。暫不公開（第3批套件化）。
+//! 操作白名單，危險操作需 confirm=true。公開 MIT。
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -277,7 +277,7 @@ async fn main() {
     let app = Router::new()
         .route("/", get(|| async { Html(INDEX) }))
         .route("/healthz", get(|State(s): State<AppState>| async move { s.touch();
-            Json(json!({"status":"ok","service":"taiwan-gis-ai","version":"0.2.0","hub":HUB,"ollama":OLLAMA,"models":MODELS})) }))
+            Json(json!({"status":"ok","service":"taiwan-gis-ai","version":"1.0.0","hub":HUB,"ollama":OLLAMA,"models":MODELS})) }))
         .route("/api/layers", get(|State(s): State<AppState>| async move { s.touch();
             match get_layers(&s, false).await {
                 Ok(v) => (StatusCode::OK, Json(v)),
