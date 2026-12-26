@@ -1,3 +1,14 @@
+# Taiwan GIS AI — Ask your map, locally
+
+> **Pain point:** GIS layers are hard to read and cloud AI sends your data away. Taiwan GIS AI connects 114 realtime Taiwan GIS layers (weather, water, alerts, Taoyuan open data) to a **local Ollama model** for Q&A, summaries and automatic reports — data never leaves your machine, no cloud key.
+
+**One-line install:** `git clone https://github.com/thorughbred78ai-svg/taiwan-gis-ai && cd taiwan-gis-ai && cargo run --release` → http://127.0.0.1:8931
+
+![screenshot](docs/screenshot.png)
+
+**Ecosystem:** [Gov Data MCP](https://github.com/thorughbred78ai-svg/taiwan-gov-data-mcp) · [Showcase](https://thorughbred78ai-svg.github.io/) · [All projects](https://github.com/thorughbred78ai-svg)
+
+---
 # 台灣 GIS AI / Taiwan GIS AI
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
