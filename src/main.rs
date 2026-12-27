@@ -143,6 +143,23 @@ async fn layer_stats(state: &AppState, id: &str) -> Result<Value, String> {
               "source": layer.get("source"), "source_url": layer.get("source_url")}))
 }
 
+
+async fn layer_geojson(state: &AppState, id: &str) -> Result<Value, String> {
+    let layers = get_layers(state, false).await?;
+    let layer = find_layer(&layers, id).cloned().ok_or_else(|| format!("unknown layer: {id}"))?;
+    let url = layer.get("geojson_url").and_then(|v| v.as_str()).ok_or("layer has no geojson_url")?.to_string();
+    if !url.starts_with(&format!("{HUB}/")) { return Err("geojson_url not in hub whitelist".into()); }
+    let mut gj = fetch_json(&url, 30).await?;
+    // Cap map payload; truncation is explicit, never silent.
+    if let Some(feats) = gj.get_mut("features").and_then(|v| v.as_array_mut()) {
+        if feats.len() > 20000 {
+            feats.truncate(20000);
+            if let Some(o) = gj.as_object_mut() { o.insert("_truncated".into(), json!(true)); }
+        }
+    }
+    Ok(gj)
+}
+
 fn relevant_layers(layers: &Value, q: &str) -> Vec<Value> {
     let ql = q.to_lowercase();
     let terms: Vec<&str> = ["雨","水位","淹水","水庫","警","地震","颱風","空品","空氣","單車","youBike","cctv","地下水","閘門","桃園","rain","water","flood","alert","reservoir","air","bike"]
@@ -293,6 +310,9 @@ async fn main() {
                 Ok(v) => (StatusCode::OK, Json(v)),
                 Err(e) => (StatusCode::OK, Json(json!({"error": e, "judgeable": false}))),
             } }))
+        .route("/api/layers/{id}/geojson", get(|State(s): State<AppState>, Path(id): Path<String>| async move { s.touch();
+            match layer_geojson(&s, &id).await { Ok(v) => Json(v).into_response(),
+                Err(e) => (StatusCode::BAD_GATEWAY, Json(json!({"error": e, "judgeable": false}))).into_response() } }))
         .route("/api/ask", post(ask))
         .route("/api/action", post(action))
         .route("/api/report", post(report))

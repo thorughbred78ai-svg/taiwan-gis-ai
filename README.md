@@ -117,3 +117,8 @@ idle exit.
 - No header logo; snapshots are stored locally only
 
 Creator: HHHuang. See also the [Taiwan Water Open Series](https://github.com/thorughbred78ai-svg/taiwan-water-open-series).
+
+## 互動地圖 / Interactive map
+
+- 繁體中文：MapLibre GL JS 4.7.1 + OpenFreeMap 向量圖磚互動地圖；點選圖層載入其 GeoJSON（Hub 白名單代理，前 20,000 圖徵，截斷明示），縮放/拖曳/popup，NLSC 可切換。無 GeoJSON 明示無法判讀，不標示安全。
+- English: Interactive MapLibre GL JS 4.7.1 map with OpenFreeMap vector tiles; selecting a layer loads its GeoJSON (hub-whitelist proxy, first 20,000 features, truncation disclosed) with zoom/pan/popups and NLSC switching. Missing GeoJSON is cannot-judge, never safe.
