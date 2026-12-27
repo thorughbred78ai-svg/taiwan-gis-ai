@@ -340,6 +340,7 @@ pub async fn run() {
     let idle_secs: u64 = std::env::var("IDLE_TIMEOUT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(600);
     spawn_idle_watchdog(&state, idle_secs);
     let app = build_router(state);
+    #[cfg(unix)]
     let listener = if std::env::var("LISTEN_FDS").map(|v| v != "0").unwrap_or(false) {
         use std::os::unix::io::FromRawFd;
         let std_listener = unsafe { std::net::TcpListener::from_raw_fd(3) };
@@ -352,6 +353,21 @@ pub async fn run() {
             Err(e) => { eprintln!("taiwan-gis-ai: socket-activation listener error: {e}"); std::process::exit(1); }
         }
     } else {
+        let port = match parse_port(std::env::var("PORT").ok().as_deref()) {
+            Ok(p) => p,
+            Err(e) => { eprintln!("taiwan-gis-ai: {e}"); std::process::exit(2); }
+        };
+        let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
+        match tokio::net::TcpListener::bind(&addr).await {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("taiwan-gis-ai: cannot bind {addr}: {e} (already in use? set PORT or BIND_ADDR to a free address)");
+                std::process::exit(1);
+            }
+        }
+    };
+    #[cfg(not(unix))]
+    let listener = {
         let port = match parse_port(std::env::var("PORT").ok().as_deref()) {
             Ok(p) => p,
             Err(e) => { eprintln!("taiwan-gis-ai: {e}"); std::process::exit(2); }
