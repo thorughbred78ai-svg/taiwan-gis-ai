@@ -1,0 +1,24 @@
+[package]
+name = "taiwan-gis-ai-desktop"
+version = "1.2.0"
+edition = "2021"
+description = "Taiwan GIS AI desktop shell (Tauri) / 台灣 GIS AI 桌面版"
+license = "MIT"
+repository = "https://github.com/thorughbred78ai-svg/taiwan-gis-ai"
+
+# Separate workspace: the lightweight server crate stays buildable
+# without WebKitGTK/Tauri dependencies.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+taiwan-gis-ai = { path = ".." }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

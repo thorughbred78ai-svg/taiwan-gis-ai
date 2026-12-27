@@ -17,3 +17,10 @@ Creator: HHHuang. License: MIT.
 - The Telegram example is not connected by default; if you run it, your
   bot token stays in your environment and messages go to Telegram.
   Telegram 範例預設未連接；自行執行時 token 只在你的環境變數。
+- Desktop app (Tauri): the embedded server binds an ephemeral
+  `127.0.0.1` port only, same local Hub/Ollama flows, no telemetry.
+  The map UI loads MapLibre and basemap tiles from external CDN/tile
+  servers (same as the browser version), so tile requests leave the
+  machine; layer data and questions do not. 桌面版內嵌伺服器僅綁
+  127.0.0.1 隨機埠、無遙測；地圖圖磚/MapLibre 由外部 CDN 載入，
+  圖層與問答不出本機。

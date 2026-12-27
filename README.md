@@ -55,6 +55,28 @@ cargo run --release        # http://127.0.0.1:8931
 systemd socket 範例見 `systemd/`；每日報告 timer 範例
 `systemd/taiwan-gis-ai-report.{service,timer}`（零常駐，預設未啟用）。
 `IDLE_TIMEOUT_SECS=0` 可停用 idle 退出。
+`PORT` 可改監聽埠（預設 8931；`PORT=0` 為隨機空閒埠，啟動訊息會印出實際位址；
+埠被占用或值無效時優雅退出並說明，不 panic）。systemd socket activation 優先於 `PORT`。
+
+### 桌面版（Tauri，v1.2.0 起）
+`src-tauri/` 為 Tauri v2 桌面殼：啟動時於程序內嵌同一 axum server，
+綁 `127.0.0.1` 隨機空閒埠（不撞 8931 服務、視窗開啟期間不 idle 退出），
+WebView 載入同一雙語 UI。Hub（18790）與 Ollama（11435）前提不變；
+上游未啟動仍明示「無法判讀」。`GIS_AI_DESKTOP_PORT` 可指定固定埠（測試用）。
+
+```bash
+# 下載 Release 的 taiwan-gis-ai-desktop-v1.2.0-linux-x86_64 後：
+chmod +x taiwan-gis-ai-desktop-v1.2.0-linux-x86_64
+./taiwan-gis-ai-desktop-v1.2.0-linux-x86_64
+# 或自行建置（需 webkit2gtk-4.1 / gtk3 開發套件）：
+cargo install tauri-cli --locked --version '^2'
+cargo tauri build --no-bundle   # 產物 src-tauri/target/release/taiwan-gis-ai-desktop
+```
+
+Linux 執行需系統 `webkit2gtk-4.1` 與 `gtk3`（Arch: `pacman -S webkit2gtk-4.1 gtk3`）。
+目前 Release 提供桌面 binary（附 SHA256 + cosign），未附 .deb/AppImage 安裝包；
+`tauri.conf.json` 已設定 deb/appimage bundle 目標，可自行 `cargo tauri build` 產生。
+地圖底圖/MapLibre 仍由 UI 向外部 CDN/圖磚載入（同瀏覽器版）；圖層與 AI 問答只走本機 Hub/Ollama。
 
 ### 誠實邊界
 - 非官方工具；AI 摘要需專業判斷、非官方警報，重要決策依主管機關與專業技師
@@ -107,6 +129,34 @@ Or run the Release binary (SHA256 + cosign bundle; see `docs/SIGNING.md`).
 See `systemd/` for socket activation and the daily-report timer example
 (zero-resident, not enabled by default). `IDLE_TIMEOUT_SECS=0` disables
 idle exit.
+`PORT` changes the listen port (default 8931; `PORT=0` picks a free
+ephemeral port and prints the bound address; a busy/invalid port exits
+gracefully with a message, no panic). systemd socket activation wins over `PORT`.
+
+### Desktop app (Tauri, since v1.2.0)
+`src-tauri/` is a Tauri v2 shell: it embeds the same axum server
+in-process on an ephemeral `127.0.0.1` port (never collides with the
+8931 service; no idle exit while the window is open) and loads the same
+bilingual UI in the WebView. Hub (18790) and Ollama (11435)
+prerequisites are unchanged; missing upstreams still report
+"cannot judge". `GIS_AI_DESKTOP_PORT` pins a fixed port for testing.
+
+```bash
+# After downloading taiwan-gis-ai-desktop-v1.2.0-linux-x86_64 from Releases:
+chmod +x taiwan-gis-ai-desktop-v1.2.0-linux-x86_64
+./taiwan-gis-ai-desktop-v1.2.0-linux-x86_64
+# Or build it yourself (needs webkit2gtk-4.1 / gtk3 dev packages):
+cargo install tauri-cli --locked --version '^2'
+cargo tauri build --no-bundle   # output: src-tauri/target/release/taiwan-gis-ai-desktop
+```
+
+Linux runtime needs system `webkit2gtk-4.1` and `gtk3`
+(Arch: `pacman -S webkit2gtk-4.1 gtk3`). Releases ship the desktop
+binary (SHA256 + cosign), not yet .deb/AppImage installers;
+`tauri.conf.json` already declares deb/appimage bundle targets, so
+`cargo tauri build` can produce them. Map tiles/MapLibre still load
+from external CDN/tiles in the UI (same as the browser version);
+layer data and AI Q&A only talk to the local Hub/Ollama.
 
 ### Honest limits
 - Unofficial tool; AI summaries need professional judgement and are not

@@ -15,3 +15,8 @@ from the committed `Cargo.lock`. Direct dependencies:
 
 System dependency: `curl` invoked as a subprocess for local Hub/Ollama
 HTTP. `Cargo.lock` is the authoritative pinned list.
+
+Desktop shell (`src-tauri/`, separate workspace): direct dependency
+`tauri` 2 (MIT OR Apache-2.0) plus this crate; system libraries
+`webkit2gtk-4.1` / `gtk3`. Its pinned list is `src-tauri/Cargo.lock`;
+`sbom.json` above covers the server crate.

@@ -13,8 +13,12 @@ Verify / 驗證方式:
 sha256sum -c SHA256SUMS
 cosign verify-blob \
   --key cosign.pub \
-  --bundle taiwan-gis-ai-v1.0.0-linux-x86_64.bundle \
-  taiwan-gis-ai-v1.0.0-linux-x86_64
+  --bundle taiwan-gis-ai-v1.2.0-linux-x86_64.bundle \
+  taiwan-gis-ai-v1.2.0-linux-x86_64
+cosign verify-blob \
+  --key cosign.pub \
+  --bundle taiwan-gis-ai-desktop-v1.2.0-linux-x86_64.bundle \
+  taiwan-gis-ai-desktop-v1.2.0-linux-x86_64
 ```
 
 A failed verification means: do not run the binary; re-download from the
