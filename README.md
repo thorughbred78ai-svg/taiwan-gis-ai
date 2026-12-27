@@ -172,3 +172,9 @@ Creator: HHHuang. See also the [Taiwan Water Open Series](https://github.com/tho
 
 - 繁體中文：MapLibre GL JS 4.7.1 + OpenFreeMap 向量圖磚互動地圖；點選圖層載入其 GeoJSON（Hub 白名單代理，前 20,000 圖徵，截斷明示），縮放/拖曳/popup，NLSC 可切換。無 GeoJSON 明示無法判讀，不標示安全。
 - English: Interactive MapLibre GL JS 4.7.1 map with OpenFreeMap vector tiles; selecting a layer loads its GeoJSON (hub-whitelist proxy, first 20,000 features, truncation disclosed) with zoom/pan/popups and NLSC switching. Missing GeoJSON is cannot-judge, never safe.
+
+## Bind address / 綁定位址
+
+By default the server binds `127.0.0.1` on its default port. Set `PORT` to change the port, or `BIND_ADDR=host:port` to override the full bind address (e.g. `BIND_ADDR=127.0.0.1:9000`). If the address is already in use, the program prints an error and exits non-zero. Binding a non-loopback address exposes the service to your network — do so only intentionally.
+
+預設綁定 `127.0.0.1` 與預設埠。可用 `PORT` 改埠，或以 `BIND_ADDR=host:port` 覆寫完整綁定位址（例如 `BIND_ADDR=127.0.0.1:9000`）。位址已被占用時，程式會印出錯誤並以非零狀態退出。綁定非 loopback 位址會將服務暴露於網路，請僅在有意為之時使用。

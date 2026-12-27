@@ -356,10 +356,11 @@ pub async fn run() {
             Ok(p) => p,
             Err(e) => { eprintln!("taiwan-gis-ai: {e}"); std::process::exit(2); }
         };
-        match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+        let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
+        match tokio::net::TcpListener::bind(&addr).await {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("taiwan-gis-ai: cannot bind 127.0.0.1:{port}: {e} (already in use? set PORT to a free port)");
+                eprintln!("taiwan-gis-ai: cannot bind {addr}: {e} (already in use? set PORT or BIND_ADDR to a free address)");
                 std::process::exit(1);
             }
         }
