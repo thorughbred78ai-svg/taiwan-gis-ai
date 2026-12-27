@@ -299,7 +299,7 @@ async fn main() {
     let app = Router::new()
         .route("/", get(|| async { Html(INDEX) }))
         .route("/healthz", get(|State(s): State<AppState>| async move { s.touch();
-            Json(json!({"status":"ok","service":"taiwan-gis-ai","version":"1.0.1","hub":HUB,"ollama":OLLAMA,"models":MODELS})) }))
+            Json(json!({"status":"ok","service":"taiwan-gis-ai","version":env!("CARGO_PKG_VERSION"),"hub":HUB,"ollama":OLLAMA,"models":MODELS})) }))
         .route("/api/layers", get(|State(s): State<AppState>| async move { s.touch();
             match get_layers(&s, false).await {
                 Ok(v) => (StatusCode::OK, Json(v)),
