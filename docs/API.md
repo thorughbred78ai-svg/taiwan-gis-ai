@@ -14,6 +14,22 @@ local only). Upstream (Hub 18790 / Ollama 11435) failure returns
 | POST | `/api/action` | `{action, layer_id?, confirm?}` whitelist actions |
 | POST | `/api/report` | `{kind: realtime\|daily, layer_ids?, model?}` auto report |
 | GET | `/api/snapshots` | Stored count snapshots (trend source, cap 500) |
+| GET | `/ogc` | OGC API - Features landing page (links) |
+| GET | `/ogc/conformance` | OGC conformance classes (core, geojson) |
+| GET | `/ogc/collections` | All catalog layers as collections (114 when tested; counts/extents not guessed) |
+| GET | `/ogc/collections/{id}` | Collection metadata + live numberMatched/extent/geometry types |
+| GET | `/ogc/collections/{id}/items?limit=&offset=&bbox=minLon,minLat,maxLon,maxLat&q=` | GeoJSON FeatureCollection, numberMatched/Returned, next/prev links |
+| GET | `/ogc/collections/{id}/items/{featureId}` | Single GeoJSON Feature (`f{index}` in current upstream snapshot) |
+| GET | `/wfs?service=WFS&version=2.0.0&request=GetCapabilities\|DescribeFeatureType\|GetFeature&typeNames=gisai:{id}&count=&startIndex=&bbox=&q=&outputFormat=application/geo+json` | WFS 2.0; GetFeature GeoJSON or GML (default), typeNames required, max 8 layers |
+| GET | `/wms?service=WMS&version=1.3.0&request=GetCapabilities\|GetMap\|GetFeatureInfo&layers={id}&bbox=&crs=CRS:84&width=&height=&format=image/svg+xml&i=&j=` | WMS 1.3; GetMap SVG (points/lines/polygons) or BMP (points only), GetFeatureInfo JSON. EPSG:4326 bbox is lat,lon per WMS 1.3; CRS:84 is lon,lat. layers required, max 8 |
+
+OGC/WFS/WMS collections are the live Hub catalog (realtime + Taoyuan,
+114 when tested), fetched per request with a 60s cache. Unknown
+collection: HTTP 404. Hub upstream failure: HTTP 502 with
+cannot-judge (無法判讀) — never an empty "safe" result. Feature ids
+are `f{index}` snapshot positions and may change on upstream refresh.
+Taoyuan collection ids contain a colon (`tycg:{pid}`); in WFS use
+`typeNames=gisai:tycg:{pid}`.
 
 Models whitelist: `qwen3.5:0.8b`, `qwen3.5:2b`. Question max 500 chars.
 Actions whitelist: `load_layer`, `query_stats` (safe);

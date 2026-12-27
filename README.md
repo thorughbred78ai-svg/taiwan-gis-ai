@@ -33,6 +33,11 @@ RustGIS Hub 圖層目錄（即時天氣／水情／警報 + 桃園開放資料�
 - 白名單操作：`load_layer`/`query_stats`；危險操作
   `refresh_cache`/`hub_refresh_basemaps` 需 `confirm=true`
 - 雙語 UI（繁體中文/English）；systemd socket activation、idle 600 秒退出、mimalloc
+- OGC API - Features（`/ogc`、`/ogc/conformance`、`/ogc/collections`、
+  `/ogc/collections/{id}/items` GeoJSON bbox/limit/offset/q、單一 feature）、
+  WFS 2.0（`/wfs` GetCapabilities/DescribeFeatureType/GetFeature GeoJSON+GML）、
+  WMS 1.3（`/wms` GetCapabilities/GetMap SVG+BMP/GetFeatureInfo JSON）：
+  114 圖層即時取自 Hub 目錄，不預載、不假造；上游失敗明示無法判讀
 - Telegram 查詢／推播範例（`telegram/`）、AI Agent Skill（`SKILL.md`）、
   MCP 對應說明（`mcp/`，無內建 MCP server）
 
@@ -84,6 +89,10 @@ Linux 執行需系統 `webkit2gtk-4.1` 與 `gtk3`（Arch: `pacman -S webkit2gtk-
 - 問答 context 為統計 + 5 筆樣本，大圖層細節需選定圖層
 - 本機 127.0.0.1 無登入，勿直接公開至網際網路
 - 無 header logo；範例資料為實際圖層統計，快照僅存本機
+- OGC/WFS/WMS 限制：feature id 為目前上游快照位置 `f{index}`（上游多無 id，
+  刷新後可能改變）；WFS/WMS 須指定圖層（最多 8，不一次抓全部 114 層）；
+  WMS BMP 僅繪點、SVG 繪點/線/面，GeometryCollection 不繪（SVG 註解計數）；
+  無幾何圖徵在 bbox 查詢時排除（位置無法判讀）
 
 Creator: HHHuang。相關專案見 [台灣水資源開放系列](https://github.com/thorughbred78ai-svg/taiwan-water-open-series)。
 
@@ -106,6 +115,12 @@ machine; no cloud key needed.
   `refresh_cache`/`hub_refresh_basemaps` require `confirm=true`
 - Bilingual UI (zh-TW/English); systemd socket activation, 600s idle
   exit, mimalloc
+- OGC API - Features (`/ogc`, `/ogc/conformance`, `/ogc/collections`,
+  `/ogc/collections/{id}/items` GeoJSON with bbox/limit/offset/q, single
+  feature), WFS 2.0 (`/wfs` GetCapabilities/DescribeFeatureType/GetFeature
+  GeoJSON+GML), WMS 1.3 (`/wms` GetCapabilities/GetMap SVG+BMP/
+  GetFeatureInfo JSON): all 114 layers fetched live from the Hub catalog,
+  never preloaded or fabricated; upstream failure is cannot-judge
 - Telegram query/push example (`telegram/`), AI agent skill (`SKILL.md`),
   MCP mapping notes (`mcp/`; no built-in MCP server)
 
@@ -165,6 +180,13 @@ layer data and AI Q&A only talk to the local Hub/Ollama.
 - Q&A context is stats + 5 samples; select a layer for large-layer detail
 - Binds 127.0.0.1 with no login; do not expose directly to the internet
 - No header logo; snapshots are stored locally only
+- OGC/WFS/WMS limits: feature ids are `f{index}` positions in the current
+  upstream snapshot (upstream mostly has no ids; may change on refresh);
+  WFS/WMS require named layers (max 8, never fetch all 114 at once);
+  WMS BMP renders points only, SVG renders points/lines/polygons,
+  GeometryCollection is not rendered (counted in an SVG comment);
+  geometry-less features are excluded from bbox queries (position
+  cannot be judged)
 
 Creator: HHHuang. See also the [Taiwan Water Open Series](https://github.com/thorughbred78ai-svg/taiwan-water-open-series).
 
