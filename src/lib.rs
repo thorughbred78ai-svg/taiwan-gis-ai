@@ -726,7 +726,8 @@ struct OgcQ { limit: Option<usize>, offset: Option<usize>, bbox: Option<String>,
 async fn ogc_landing(State(state): State<AppState>) -> Json<Value> {
     state.touch();
     Json(json!({"title": "Taiwan GIS AI OGC API - Features",
-        "description": "RustGIS Hub layers (realtime + Taoyuan open data, 114 when tested) as OGC collections, fetched live from the local Hub. Upstream failure means cannot judge (無法判讀), never safe. Feature ids are f{index} in the current upstream snapshot.",
+        "description": "RustGIS Hub layers (realtime + Taoyuan open data, 114 when tested) as OGC collections, fetched live from the local Hub. Upstream failure means cannot judge (無法判讀), never safe. Feature ids are f{index} in the current upstream snapshot. Self-tested locally only, not certified; no OGC conformance is claimed.",
+        "certification": "not_certified", "conformance_claimed": false,
         "links": [
             {"href": "/ogc", "rel": "self", "type": "application/json"},
             {"href": "/ogc/conformance", "rel": "conformance", "type": "application/json"},
@@ -737,7 +738,7 @@ async fn ogc_landing(State(state): State<AppState>) -> Json<Value> {
 async fn ogc_conformance(State(state): State<AppState>) -> Json<Value> {
     state.touch();
     // Only classes actually implemented (no OpenAPI document is served).
-    Json(json!({"conformsTo": ogc_features::CONFORMANCE_CORE_GEOJSON}))
+    Json(json!({"conformsTo": ogc_features::CONFORMANCE_CORE_GEOJSON, "certification": "not_certified", "conformance_claimed": false, "note_en": "conformsTo lists classes implemented and self-tested locally only; the official OGC conformance test suite has not been run and no certification is claimed.", "note_zh": "conformsTo 僅列本機實作並自測之類別；未執行官方 OGC 符合性測試，不宣稱認證。"}))
 }
 async fn ogc_collections(State(state): State<AppState>) -> Response {
     state.touch();
