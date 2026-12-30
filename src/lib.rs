@@ -4,8 +4,10 @@
 #[cfg(feature = "mimalloc")]
 service_core::define_global_allocator!();
 
-use axum::{extract::{Path, Query, State}, http::{header, StatusCode}, response::{Html, IntoResponse, Response}, routing::{get, post}, Json, Router};
+use axum::{extract::{Path, Query, State}, http::{header, HeaderMap, StatusCode}, response::{Html, IntoResponse, Response}, routing::{get, post}, Json, Router};
+mod geo_formats;
 mod i18n_layers;
+pub mod telemetry;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, HashMap}, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
@@ -92,7 +94,9 @@ fn find_layer<'a>(layers: &'a Value, id: &str) -> Option<&'a Value> {
 }
 
 /// GeoJSON 統計：feature 數、幾何型別、bbox、屬性鍵、樣本（截斷）
-fn geojson_stats(gj: &Value) -> Value {
+/// GeoJSON statistics: feature count, geometry types, bbox,
+/// property keys, samples. Public for benchmarks/property tests.
+pub fn geojson_stats(gj: &Value) -> Value {
     let features = gj.get("features").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut geom: BTreeMap<String, usize> = BTreeMap::new();
     let mut keys: BTreeMap<String, usize> = BTreeMap::new();
@@ -310,6 +314,16 @@ fn build_router(state: AppState) -> Router {
         .route("/ogc/collections/{id}", get(ogc_collection))
         .route("/ogc/collections/{id}/items", get(ogc_items))
         .route("/ogc/collections/{id}/items/{fid}", get(ogc_item))
+        .route("/stac", get(stac_catalog_h))
+        .route("/stac/collections", get(stac_collections_h))
+        .route("/stac/collections/{id}", get(stac_collection_h))
+        .route("/stac/collections/{id}/items", get(stac_items_h))
+        .route("/stac/search", get(stac_search_h))
+        .route("/tilejson/{id}", get(tilejson_h))
+        .route("/tiles/{id}/{z}/{x}/{y}", get(tile_mvt_h))
+        .route("/ogc/collections/{id}/items.parquet", get(geoparquet_h))
+        .route("/3dtiles/{id}/tileset.json", get(tileset_h))
+        .route("/3dtiles/{id}/points.glb", get(glb_h))
         .route("/wfs", get(wfs))
         .route("/wms", get(wms))
         .route("/api/snapshots", get(|State(s): State<AppState>| async move { s.touch(); Json(json!({"count": load_snapshots().len(), "snapshots": load_snapshots()})) }))
@@ -345,6 +359,7 @@ pub fn parse_port(v: Option<&str>) -> Result<u16, String> {
 /// otherwise binds 127.0.0.1:$PORT (default 8931). Bind/parse failures
 /// exit gracefully with a message instead of panicking.
 pub async fn run() {
+    telemetry::init("taiwan-gis-ai");
     let state = new_state();
     let idle_secs: u64 = std::env::var("IDLE_TIMEOUT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(600);
     spawn_idle_watchdog(&state, idle_secs);
@@ -583,7 +598,9 @@ async fn report(State(state): State<AppState>, Json(req): Json<ReportReq>) -> im
 fn xml_escape(s: &str) -> String {
     tw_data_utils::xml_escape(s)
 }
-fn parse_bbox(s: &str) -> Option<(f64, f64, f64, f64)> {
+/// Parse `min_lon,min_lat,max_lon,max_lat`. Public for
+/// benchmarks/property tests.
+pub fn parse_bbox(s: &str) -> Option<(f64, f64, f64, f64)> {
     ogc_features::parse_bbox_tuple(s)
 }
 fn parse_bbox_raw(s: &str) -> Option<(f64, f64, f64, f64)> {
@@ -797,6 +814,234 @@ async fn ogc_item(State(state): State<AppState>, Path((id, fid)): Path<(String, 
         Err(r) => r,
     }
 }
+
+// ---- Geo formats batch 1: STAC / MVT / GeoParquet / 3D Tiles -------
+// src/geo_formats.rs vendored from taiwan-shared-crates geo-formats.
+// Self-tested only, not certified. Catalog-only metadata (extent,
+// license, count) is cannot_judge until the layer itself is fetched;
+// upstream failure is an explicit cannot-judge error, never empty.
+fn geo_meta(layer: &Value, stats: Option<(usize, Option<[f64; 4]>)>) -> geo_formats::CollectionMeta {
+    let id = layer.get("id").and_then(|v| v.as_str()).unwrap_or("");
+    let title = layer.get("title").and_then(|v| v.as_str()).unwrap_or(id);
+    let title_en = layer.get("title_en").and_then(|v| v.as_str()).unwrap_or(title);
+    let mut m = geo_formats::CollectionMeta::new(
+        id,
+        format!("{title_en} / {title}"),
+        format!(
+            "{} Source: {} ({}). Upstream failure means cannot judge, never safe. / 上游失敗即無法判讀，不代表安全。",
+            layer.get("description").and_then(|v| v.as_str()).unwrap_or(""),
+            layer.get("source").and_then(|v| v.as_str()).unwrap_or("RustGIS Hub"),
+            layer.get("kind").and_then(|v| v.as_str()).unwrap_or(""),
+        ),
+    );
+    if let Some((count, bbox)) = stats {
+        m.item_count = Some(count);
+        m.bbox = bbox;
+    }
+    m
+}
+fn geo_assigned(gj: &Value) -> Vec<Value> {
+    gj.get("features").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+        .iter().enumerate().map(|(i, f)| assign_feature(f, i, None)).collect()
+}
+fn geo_bbox_filter(features: Vec<Value>, bbox: &Option<String>) -> Result<Vec<Value>, Response> {
+    let Some(raw) = bbox else { return Ok(features) };
+    let bb = parse_bbox(raw).ok_or_else(|| {
+        ogc_error(StatusCode::BAD_REQUEST, "InvalidParameterValue",
+                  "invalid bbox, expected minLon,minLat,maxLon,maxLat")
+    })?;
+    Ok(features.into_iter().filter(|f| {
+        f.get("geometry").and_then(geo_formats::geometry_bbox)
+            .map(|b| geo_formats::bbox_intersects(b, [bb.0, bb.1, bb.2, bb.3]))
+            .unwrap_or(false)
+    }).collect())
+}
+fn geo_binary(content_type: &'static str, bytes: Vec<u8>, extra: Vec<(&'static str, String)>) -> Response {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, content_type.parse().unwrap());
+    for (k, v) in extra {
+        if let Ok(v) = v.parse() {
+            headers.insert(header::HeaderName::from_static(k), v);
+        }
+    }
+    (headers, bytes).into_response()
+}
+#[derive(Deserialize, Default)]
+struct StacSearchQ {
+    collections: Option<String>,
+    bbox: Option<String>,
+    limit: Option<usize>,
+    offset: Option<usize>,
+}
+async fn stac_catalog_h(State(state): State<AppState>) -> Response {
+    state.touch();
+    match catalog_layers(&state).await {
+        Ok(layers) => {
+            let metas: Vec<_> = layers.iter().map(|l| geo_meta(l, None)).collect();
+            Json(geo_formats::stac_catalog(
+                "taiwan-gis-ai",
+                "Taiwan GIS AI STAC / 台灣 GIS AI STAC 目錄",
+                "RustGIS Hub layers as STAC collections, fetched live. Self-tested only, not certified; catalog-only extent/license/count are cannot_judge. / RustGIS Hub 圖層 STAC 目錄；僅自測未認證，目錄層級範圍/授權/筆數 cannot_judge。",
+                &metas,
+            )).into_response()
+        }
+        Err(r) => r,
+    }
+}
+async fn stac_collections_h(State(state): State<AppState>) -> Response {
+    state.touch();
+    match catalog_layers(&state).await {
+        Ok(layers) => {
+            let metas: Vec<_> = layers.iter().map(|l| geo_meta(l, None)).collect();
+            Json(geo_formats::stac_collections(&metas)).into_response()
+        }
+        Err(r) => r,
+    }
+}
+async fn stac_collection_h(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+    state.touch();
+    match fetch_layer_geojson(&state, &id).await {
+        Ok((layer, gj)) => {
+            let feats = geo_assigned(&gj);
+            let stats = Some((feats.len(), geo_formats::features_bbox(&feats)));
+            Json(geo_formats::stac_collection(&geo_meta(&layer, stats))).into_response()
+        }
+        Err(r) => r,
+    }
+}
+async fn stac_items_h(State(state): State<AppState>, Path(id): Path<String>, Query(q): Query<OgcQ>) -> Response {
+    state.touch();
+    match fetch_layer_geojson(&state, &id).await {
+        Ok((_, gj)) => {
+            let rows = match geo_bbox_filter(geo_assigned(&gj), &q.bbox) {
+                Ok(r) => r,
+                Err(e) => return e,
+            };
+            let matched = rows.len();
+            let limit = q.limit.unwrap_or(100).clamp(1, 1000);
+            let offset = q.offset.unwrap_or(0);
+            let items: Vec<Value> = rows.into_iter().skip(offset).take(limit)
+                .map(|f| geo_formats::stac_item(&f, &id)).collect();
+            let next = (offset + items.len() < matched)
+                .then(|| format!("/stac/collections/{id}/items?limit={limit}&offset={}", offset + items.len()));
+            Json(geo_formats::stac_item_collection(
+                items, matched, &format!("/stac/collections/{id}/items?limit={limit}&offset={offset}"), next,
+            )).into_response()
+        }
+        Err(r) => r,
+    }
+}
+async fn stac_search_h(State(state): State<AppState>, Query(q): Query<StacSearchQ>) -> Response {
+    state.touch();
+    // Searching every Hub layer would fetch 100+ upstream GeoJSON
+    // documents; require explicit collections instead of guessing.
+    let Some(cols) = q.collections.as_ref()
+        .map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect::<Vec<_>>())
+        .filter(|v| !v.is_empty())
+    else {
+        return ogc_error(StatusCode::BAD_REQUEST, "InvalidParameterValue",
+            "collections parameter required (comma-separated layer ids); searching all Hub layers is cannot_judge without fetching each upstream layer / 必須指定 collections，無法判讀全圖層搜尋");
+    };
+    let mut rows: Vec<Value> = Vec::new();
+    for id in &cols {
+        match fetch_layer_geojson(&state, id).await {
+            Ok((_, gj)) => {
+                for f in geo_assigned(&gj) {
+                    rows.push(geo_formats::stac_item(&f, id));
+                }
+            }
+            Err(r) => return r,
+        }
+    }
+    let rows = match geo_bbox_filter(rows, &q.bbox) {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
+    let matched = rows.len();
+    let limit = q.limit.unwrap_or(100).clamp(1, 1000);
+    let offset = q.offset.unwrap_or(0);
+    let items: Vec<Value> = rows.into_iter().skip(offset).take(limit).collect();
+    let next = (offset + items.len() < matched)
+        .then(|| format!("/stac/search?collections={}&limit={limit}&offset={}", cols.join(","), offset + items.len()));
+    Json(geo_formats::stac_item_collection(
+        items, matched, &format!("/stac/search?limit={limit}&offset={offset}"), next,
+    )).into_response()
+}
+async fn tilejson_h(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+    state.touch();
+    match catalog_layers(&state).await {
+        Ok(layers) => match layers.iter().find(|l| l.get("id").and_then(|v| v.as_str()) == Some(id.as_str())) {
+            Some(layer) => {
+                let meta = geo_meta(layer, None);
+                Json(geo_formats::tilejson(&id, &meta.title, None)).into_response()
+            }
+            None => ogc_error(StatusCode::NOT_FOUND, "NotFound", "unknown collection"),
+        },
+        Err(r) => r,
+    }
+}
+async fn tile_mvt_h(State(state): State<AppState>, Path((id, z, x, y)): Path<(String, u32, u32, String)>) -> Response {
+    state.touch();
+    let Some(y) = y.strip_suffix(".mvt").and_then(|s| s.parse::<u32>().ok()) else {
+        return ogc_error(StatusCode::BAD_REQUEST, "InvalidParameterValue",
+                         "tile path must end .mvt with numeric y");
+    };
+    match fetch_layer_geojson(&state, &id).await {
+        Ok((_, gj)) => match geo_formats::encode_mvt(&id, &geo_assigned(&gj), z, x, y) {
+            Some(bytes) => geo_binary("application/vnd.mapbox-vector-tile", bytes, vec![]),
+            None => ogc_error(StatusCode::BAD_REQUEST, "InvalidParameterValue",
+                              "z/x/y out of range (z 0-18)"),
+        },
+        Err(r) => r,
+    }
+}
+async fn geoparquet_h(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+    state.touch();
+    match fetch_layer_geojson(&state, &id).await {
+        Ok((_, gj)) => {
+            let mut feats = geo_assigned(&gj);
+            let truncated = feats.len() > 50_000;
+            feats.truncate(50_000);
+            let (bytes, written, excluded) = geo_formats::write_geoparquet(&feats);
+            geo_binary("application/vnd.apache.parquet", bytes, vec![
+                ("x-geoparquet-written", written.to_string()),
+                ("x-geoparquet-excluded-no-geometry", excluded.to_string()),
+                ("x-truncated", truncated.to_string()),
+            ])
+        }
+        Err(r) => r,
+    }
+}
+async fn tileset_h(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+    state.touch();
+    match fetch_layer_geojson(&state, &id).await {
+        Ok((_, gj)) => {
+            let feats = geo_assigned(&gj);
+            let count = feats.iter()
+                .filter(|f| f.pointer("/geometry/type").and_then(Value::as_str) == Some("Point"))
+                .count();
+            Json(geo_formats::tileset_json(geo_formats::features_bbox(&feats), "points.glb", count))
+                .into_response()
+        }
+        Err(r) => r,
+    }
+}
+async fn glb_h(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+    state.touch();
+    match fetch_layer_geojson(&state, &id).await {
+        Ok((_, gj)) => {
+            let mut feats = geo_assigned(&gj);
+            feats.truncate(50_000);
+            match geo_formats::glb_points(&feats) {
+                Some(bytes) => geo_binary("model/gltf-binary", bytes, vec![]),
+                None => ogc_error(StatusCode::NOT_FOUND, "CannotJudge",
+                                  "no point features; no 3D content fabricated"),
+            }
+        }
+        Err(r) => r,
+    }
+}
+
 fn kv_lower(q: &HashMap<String, String>) -> HashMap<String, String> {
     q.iter().map(|(k, v)| (k.to_lowercase(), v.clone())).collect()
 }

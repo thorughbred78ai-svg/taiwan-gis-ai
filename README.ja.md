@@ -1,5 +1,7 @@
 # 台湾 GIS AI（taiwan-gis-ai）
 
+[繁體中文](README.md) | [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md)
+
 [繁體中文](README.md#繁體中文) | [English](README.md#english) | 日本語
 
 台湾の GIS レイヤーを、ローカルで動く Ollama モデルに質問できる Rust 製サービスです。リアルタイムの気象・水情・警報と桃園市のオープンデータを含む 114 レイヤー（RustGIS Hub 目録、実測値）を統合し、質疑応答・要約・自動レポートをすべて本機内で処理します。クラウド API キーは不要で、データは外部に送信されません。

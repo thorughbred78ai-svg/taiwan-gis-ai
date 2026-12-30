@@ -15,7 +15,7 @@
 [![Rust](https://img.shields.io/badge/Rust-axum-orange.svg)](https://www.rust-lang.org/)
 [![Creator](https://img.shields.io/badge/Creator-HHHuang-blue.svg)](https://github.com/thorughbred78ai-svg)
 
-[繁體中文](#繁體中文) | [English](#english) | [日本語](README.ja.md)
+[繁體中文](#繁體中文) | [English](#english) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md)
 
 ![screenshot](docs/screenshot.png)
 
@@ -194,6 +194,19 @@ Creator: HHHuang. See also the [Taiwan Water Open Series](https://github.com/tho
 
 - 繁體中文：MapLibre GL JS 4.7.1 + OpenFreeMap 向量圖磚互動地圖；點選圖層載入其 GeoJSON（Hub 白名單代理，前 20,000 圖徵，截斷明示），縮放/拖曳/popup，NLSC 可切換。無 GeoJSON 明示無法判讀，不標示安全。
 - English: Interactive MapLibre GL JS 4.7.1 map with OpenFreeMap vector tiles; selecting a layer loads its GeoJSON (hub-whitelist proxy, first 20,000 features, truncation disclosed) with zoom/pan/popups and NLSC switching. Missing GeoJSON is cannot-judge, never safe.
+
+## Geo formats batch 1 / 地理格式批次 1 (unreleased / 未發布)
+
+STAC 1.0 (`/stac`, `/stac/collections`, `/stac/search`), MVT 2.1 vector
+tiles (`/tiles/{id}/{z}/{x}/{y}.mvt`, `/tilejson/{id}`), GeoParquet 1.1
+export (`/ogc/collections/{id}/items.parquet`), and 3D Tiles 1.1
+(`/3dtiles/{id}/tileset.json` + `points.glb`). Self-tested only, not
+certified; unknowns are `cannot_judge`, never guessed. See
+[docs/GEO-FORMATS.md](docs/GEO-FORMATS.md).
+
+STAC 1.0 目錄/集合/搜尋、MVT 2.1 向量圖磚、GeoParquet 1.1 匯出與
+3D Tiles 1.1 tileset + GLB 點雲。僅本機自測、未認證；未知值
+`cannot_judge` 不臆測。詳見 [docs/GEO-FORMATS.md](docs/GEO-FORMATS.md)。
 
 ## Bind address / 綁定位址
 

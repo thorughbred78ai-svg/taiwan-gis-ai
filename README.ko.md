@@ -1,0 +1,20 @@
+# Taiwan GIS AI — 한국어
+
+[繁體中文](README.md) | [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md)
+
+## 개요
+
+Taiwan GIS AI: 114 realtime Taiwan GIS layers connected to a local Ollama model for grounded Q&A, summaries and reports; data stays local.
+
+## 빠른 시작
+
+```sh
+git clone https://github.com/thorughbred78ai-svg/taiwan-gis-ai.git
+cd taiwan-gis-ai
+cargo test
+cargo run --release            # http://127.0.0.1:8931
+```
+
+## 제한 사항
+
+부족하거나 확인되지 않은 데이터는 `cannot_judge`로 명시하며 안전하거나 정상이라고 판정하지 않습니다. 공식 인증을 주장하지 않습니다. AI/프로그램 출력에는 전문가의 최종 판단이 필요합니다. 제작자 HHHuang, MIT 라이선스. UI는 번체 중국어/영어입니다. 이 문서는 한국어판입니다.
