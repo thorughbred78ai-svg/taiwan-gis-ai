@@ -802,4 +802,61 @@ async function loadMapLayer(id){initMap();if(!gmap)return;
  }catch(e){note.textContent=T[lang].mapfail+' ('+e.message+')';}}
 initMap();
 fetch('/api/layers').then(r=>r.json()).then(d=>{layers=d.layers||[];render();});
-</script></body></html>
+</script>
+<!-- i18n6 + PMTiles card (batch1 2026-12-31): six-language switcher
+     zh-TW/en/ja/ko/fr/de, main copy only, partial labelled honestly. -->
+<section id="pmtiles-card" style="margin:16px;padding:14px;border:1px solid #8884;border-radius:10px">
+<h2 data-zh="PMTiles 匯出" data-en="PMTiles Export">PMTiles 匯出</h2>
+<p data-zh="將 collection 下載為單檔 PMTiles v3（MVT，支援 Range）。無幾何者排除、不臆測；無法判讀回 cannot_judge，絕不回空檔。清單見 /api/pmtiles。"
+   data-en="Download a collection as a single-file PMTiles v3 archive (MVT, Range supported). Features without geometry are excluded and never guessed; no-geometry or over-cap requests return cannot_judge, never an empty archive. See /api/pmtiles for collections.">將 collection 下載為單檔 PMTiles v3（MVT，支援 Range）。無幾何者排除、不臆測；無法判讀回 cannot_judge，絕不回空檔。清單見 /api/pmtiles。</p>
+<p><a href="/api/pmtiles">/api/pmtiles</a> </p>
+</section>
+<div id="i18n6" style="position:fixed;right:10px;bottom:10px;z-index:9999;background:Canvas;color:CanvasText;border:1px solid #8886;border-radius:10px;padding:8px 10px;font-size:14px;box-shadow:0 2px 10px #0003">
+<label>🌐 <select id="i18n6sel" aria-label="Language">
+<option value="zh">繁體中文</option><option value="en">English</option>
+<option value="ja">日本語</option><option value="ko">한국어</option>
+<option value="fr">Français</option><option value="de">Deutsch</option>
+</select></label>
+<div id="i18n6note" style="display:none;max-width:330px;font-size:12px;margin-top:6px"></div>
+</div>
+<script>
+(function(){
+var DICT={"台灣 GIS + 本機 Ollama 整合層": {"en": "Taiwan GIS + Local Ollama Integration", "ja": "台湾 GIS + ローカル Ollama 統合層", "ko": "대만 GIS + 로컬 Ollama 통합 계층", "fr": "SIG de Taïwan + intégration Ollama locale", "de": "Taiwan-GIS + lokale Ollama-Integration"}, "互動地圖（MapLibre GL JS 向量圖磚）": {"en": "Interactive map (MapLibre GL JS vector tiles)", "ja": "インタラクティブマップ（MapLibre GL JS ベクタータイル）", "ko": "대화형 지도(MapLibre GL JS 벡터 타일)", "fr": "Carte interactive (tuiles vectorielles MapLibre GL JS)", "de": "Interaktive Karte (MapLibre GL JS Vektorkacheln)"}, "圖層清單": {"en": "Layer list", "ja": "レイヤー一覧", "ko": "레이어 목록", "fr": "Liste des couches", "de": "Ebenenliste"}, "自然語言問答（只依實際圖層資料）": {"en": "Natural-language Q&A (layer data only)", "ja": "自然言語 Q&A（実レイヤーデータのみ）", "ko": "자연어 질의응답(실제 레이어 데이터만)", "fr": "Questions en langage naturel (données des couches uniquement)", "de": "Fragen in natürlicher Sprache (nur Ebenendaten)"}, "圖層統計": {"en": "Layer statistics", "ja": "レイヤー統計", "ko": "레이어 통계", "fr": "Statistiques des couches", "de": "Ebenenstatistik"}, "自動摘要 / 報告": {"en": "Auto summary / report", "ja": "自動要約／レポート", "ko": "자동 요약/보고서", "fr": "Résumé / rapport automatique", "de": "Automatische Zusammenfassung / Bericht"}, "送出問題": {"en": "Ask", "ja": "質問を送信", "ko": "질문 보내기", "fr": "Poser la question", "de": "Frage senden"}, "產生報告": {"en": "Generate report", "ja": "レポート生成", "ko": "보고서 생성", "fr": "Générer le rapport", "de": "Bericht erstellen"}, "PMTiles Export": {"ja": "PMTiles エクスポート", "ko": "PMTiles 내보내기", "fr": "Export PMTiles", "de": "PMTiles-Export"}, "Download a collection as a single-file PMTiles v3 archive (MVT, Range supported). Features without geometry are excluded and never guessed; no-geometry or over-cap requests return cannot_judge, never an empty archive. See /api/pmtiles for collections.": {"ja": "コレクションを単一ファイルの PMTiles v3 アーカイブ（MVT、Range 対応）としてダウンロード。ジオメトリのない地物は除外され推測されません。判定できない場合は cannot_judge を返し、空のアーカイブは返しません。コレクション一覧は /api/pmtiles を参照。", "ko": "컬렉션을 단일 파일 PMTiles v3 아카이브(MVT, Range 지원)로 다운로드합니다. 지오메트리가 없는 피처는 제외되며 추측하지 않습니다. 판단할 수 없으면 cannot_judge를 반환하고 빈 아카이브는 반환하지 않습니다. 컬렉션 목록은 /api/pmtiles 참조.", "fr": "Téléchargez une collection en archive PMTiles v3 monofichier (MVT, requêtes Range prises en charge). Les entités sans géométrie sont exclues, jamais devinées ; les cas indéterminables renvoient cannot_judge, jamais une archive vide. Voir /api/pmtiles.", "de": "Eine Collection als PMTiles-v3-Einzeldatei herunterladen (MVT, Range-Anfragen unterstützt). Features ohne Geometrie werden ausgeschlossen und nie geraten; nicht beurteilbare Fälle liefern cannot_judge, nie ein leeres Archiv. Siehe /api/pmtiles."}}, PREFIX=[], NOTE={"ja": "部分翻訳：主要文案のみ日本語化。未翻訳部分は繁体字中国語／英語のままです。cannot_judge（判定不能）は安全を意味しません。", "ko": "부분 번역: 주요 문구만 한국어로 번역했습니다. 번역되지 않은 부분은 번체 중국어/영어로 남아 있습니다. cannot_judge(판단 불가)는 안전을 의미하지 않습니다.", "fr": "Traduction partielle : seuls les textes principaux sont en français. Le reste demeure en chinois traditionnel / anglais. cannot_judge (indéterminable) ne signifie pas sûr.", "de": "Teilübersetzung: Nur die Haupttexte sind auf Deutsch. Nicht Übersetztes bleibt in traditionellem Chinesisch / Englisch. cannot_judge (nicht beurteilbar) bedeutet nicht sicher.", "en": "Partial translation: main copy only; untranslated content remains in Traditional Chinese / English. cannot_judge never means safe.", "zh": "部分翻譯：僅主要文案；未譯處維持繁體中文／英文。cannot_judge（無法判讀）不代表安全。"}, KEY="i18n6-taiwan-gis-ai";
+var sel=document.getElementById("i18n6sel"), note=document.getElementById("i18n6note");
+function tr(lang,text){
+  var d=DICT[text]; if(d&&d[lang])return d[lang];
+  for(var i=0;i<PREFIX.length;i++){if(text.indexOf(PREFIX[i][0])===0&&PREFIX[i][1][lang])return PREFIX[i][1][lang];}
+  return null;
+}
+function apply(lang){
+  document.documentElement.lang=(lang==="zh"?"zh-TW":lang);
+  document.querySelectorAll("[data-en]").forEach(function(el){
+    if(lang==="zh"){el.textContent=el.getAttribute("data-zh")||el.textContent;return;}
+    var en=el.getAttribute("data-en");
+    el.textContent=(lang==="en")?en:(tr(lang,en)||en);
+  });
+  document.querySelectorAll("h1,h2,h3,button,label,option,a,p,li,span,td,th").forEach(function(el){
+    if(el.children.length||el.closest("#i18n6"))return;
+    if(el.hasAttribute("data-en"))return;
+    var orig=el.dataset.i18nOrig;
+    if(orig===undefined){orig=el.textContent.trim();el.dataset.i18nOrig=orig;}
+    if(!orig)return;
+    if(lang==="zh"){el.textContent=orig;return;}
+    var t=tr(lang,orig); if(t)el.textContent=t;
+  });
+  if(lang==="zh"||lang==="en"){note.style.display="none";}
+  else{note.textContent=NOTE[lang]||"";note.style.display="block";}
+  sel.value=lang;
+  try{localStorage.setItem(KEY,lang);}catch(e){}
+}
+sel.addEventListener("change",function(){apply(sel.value);});
+var init=new URLSearchParams(location.search).get("lang");
+if(!init){try{init=localStorage.getItem(KEY);}catch(e){}}
+if(init&&["ja","ko","fr","de"].indexOf(init)>=0){
+  apply(init);
+  var n=0,iv=setInterval(function(){apply(init);if(++n>=3)clearInterval(iv);},1200);
+}else if(init==="en"||init==="zh"){sel.value=init;}
+window.__i18n6Apply=apply;
+})();
+</script>
+</body></html>

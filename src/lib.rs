@@ -6,6 +6,7 @@ service_core::define_global_allocator!();
 
 use axum::{extract::{Path, Query, State}, http::{header, HeaderMap, StatusCode}, response::{Html, IntoResponse, Response}, routing::{get, post}, Json, Router};
 mod geo_formats;
+mod pmtiles;
 mod i18n_layers;
 pub mod telemetry;
 use serde::Deserialize;
@@ -324,6 +325,8 @@ fn build_router(state: AppState) -> Router {
         .route("/ogc/collections/{id}/items.parquet", get(geoparquet_h))
         .route("/3dtiles/{id}/tileset.json", get(tileset_h))
         .route("/3dtiles/{id}/points.glb", get(glb_h))
+        .route("/pmtiles/{id}", get(pmtiles_h))
+        .route("/api/pmtiles", get(pmtiles_info_h))
         .route("/wfs", get(wfs))
         .route("/wms", get(wms))
         .route("/api/snapshots", get(|State(s): State<AppState>| async move { s.touch(); Json(json!({"count": load_snapshots().len(), "snapshots": load_snapshots()})) }))
@@ -981,6 +984,112 @@ async fn tilejson_h(State(state): State<AppState>, Path(id): Path<String>) -> Re
         Err(r) => r,
     }
 }
+
+// ---- PMTiles v3 (batch1 2026-12-31) ----
+// GET /pmtiles/{id}.pmtiles?max_zoom=10  single-file MVT archive,
+// generated on demand; Range supported for pmtiles.js/MapLibre.
+// GET /api/pmtiles  endpoint documentation + collection list.
+// No geometry / too many tiles / bad zoom => cannot_judge JSON,
+// never an empty or guessed archive.
+#[derive(Deserialize, Default)]
+struct PmtilesQ { max_zoom: Option<u32> }
+
+fn pmtiles_cannot_judge(msg: &str) -> Response {
+    (StatusCode::UNPROCESSABLE_ENTITY,
+     Json(json!({"code": "cannot_judge", "judgeable": false, "status": "cannot_judge",
+                 "description": msg})))
+        .into_response()
+}
+
+fn pmtiles_archive(id: &str, features: &[Value], q: &PmtilesQ, headers: &HeaderMap) -> Response {
+    let max_zoom = q.max_zoom.unwrap_or(pmtiles::PMTILES_DEFAULT_MAX_ZOOM);
+    if max_zoom > pmtiles::PMTILES_MAX_ZOOM {
+        return pmtiles_cannot_judge("max_zoom out of range (0-14); cannot_judge");
+    }
+    let Some(bbox) = geo_formats::features_bbox(features) else {
+        return pmtiles_cannot_judge(
+            "collection has no geometry to tile; cannot_judge (not empty/safe)");
+    };
+    let feat_bboxes: Vec<[f64; 4]> = features.iter()
+        .filter_map(|f| f.get("geometry").and_then(geo_formats::geometry_bbox))
+        .collect();
+    let mut candidates = 0usize;
+    for z in 0..=max_zoom {
+        let (x0, y0, x1, y1) = pmtiles::tile_range(bbox, z);
+        candidates += ((x1 - x0 + 1) * (y1 - y0 + 1)) as usize;
+    }
+    if candidates > pmtiles::PMTILES_MAX_TILES {
+        return pmtiles_cannot_judge(
+            "tile count would exceed cap; retry with a lower max_zoom; cannot_judge");
+    }
+    let mut tiles = Vec::new();
+    for z in 0..=max_zoom {
+        let (x0, y0, x1, y1) = pmtiles::tile_range(bbox, z);
+        for x in x0..=x1 {
+            for y in y0..=y1 {
+                let Some(tb) = geo_formats::mercator_tile_bbox(z, x, y) else { continue };
+                if !feat_bboxes.iter().any(|fb| geo_formats::bbox_intersects(*fb, tb)) {
+                    continue;
+                }
+                if let Some(bytes) = geo_formats::encode_mvt(id, features, z, x, y) {
+                    tiles.push((z, x, y, bytes));
+                }
+            }
+        }
+    }
+    if tiles.is_empty() {
+        return pmtiles_cannot_judge("no tiles generated; cannot_judge (not empty/safe)");
+    }
+    let metadata = json!({
+        "name": id, "format": "pbf", "type": "overlay",
+        "description": "Generated on demand from live collection features. \
+            Features without geometry are excluded and never guessed; \
+            missing data is cannot_judge, never safe. Not certified.",
+        "vector_layers": [{"id": id, "fields": {}}],
+        "languages": ["zh-TW", "en", "ja", "ko", "fr", "de"],
+        "i18n_note": "Homepage main copy translated into six languages; \
+            untranslated content remains zh-TW/en (partial, labelled in UI).",
+    }).to_string();
+    let archive = pmtiles::build_pmtiles(tiles, &metadata, bbox, 0, max_zoom);
+    pmtiles::pmtiles_response(archive, &format!("{id}.pmtiles"), headers)
+}
+
+fn pmtiles_info_json(service: &str, collections: Vec<String>) -> Value {
+    json!({
+        "service": service,
+        "format": "PMTiles v3 (MVT, uncompressed, generated on demand)",
+        "endpoint": "/pmtiles/{collection}.pmtiles?max_zoom=10",
+        "max_zoom_range": [0, pmtiles::PMTILES_MAX_ZOOM],
+        "range_requests": "supported (single range, 206)",
+        "collections": collections,
+        "languages": ["zh-TW", "en", "ja", "ko", "fr", "de"],
+        "limitations": "Features without geometry are excluded and never guessed; \
+            no-geometry / over-cap requests return cannot_judge, never an empty \
+            archive. Geometry is not clipped/simplified beyond the MVT encoder. \
+            Self-tested locally only, not certified.",
+        "judgeable": true,
+    })
+}
+
+async fn pmtiles_h(State(state): State<AppState>, Path(id): Path<String>,
+                   Query(q): Query<PmtilesQ>, headers: HeaderMap) -> Response {
+    state.touch();
+    let id = id.strip_suffix(".pmtiles").unwrap_or(&id).to_string();
+    match fetch_layer_geojson(&state, &id).await {
+        Ok((_, gj)) => pmtiles_archive(&id, &geo_assigned(&gj), &q, &headers),
+        Err(r) => r,
+    }
+}
+async fn pmtiles_info_h(State(state): State<AppState>) -> Response {
+    state.touch();
+    match catalog_layers(&state).await {
+        Ok(layers) => Json(pmtiles_info_json("taiwan-gis-ai",
+            layers.iter().filter_map(|l| l.get("id").and_then(|v| v.as_str())
+                .map(|s| s.to_string())).collect())).into_response(),
+        Err(r) => r,
+    }
+}
+
 async fn tile_mvt_h(State(state): State<AppState>, Path((id, z, x, y)): Path<(String, u32, u32, String)>) -> Response {
     state.touch();
     let Some(y) = y.strip_suffix(".mvt").and_then(|s| s.parse::<u32>().ok()) else {

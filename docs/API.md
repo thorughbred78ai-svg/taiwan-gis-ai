@@ -42,3 +42,21 @@ generated time (+08:00) and AI disclosure. Default layers are realtime
 alert/warning layers; at most 8 layer_ids.
 
 Examples: see `../examples/curl.sh`.
+
+## PMTiles + six-language UI (batch1, 2026-12-31)
+
+- `GET /pmtiles/{collection}.pmtiles?max_zoom=10` — single-file PMTiles v3
+  archive (MVT, uncompressed, generated on demand, deduplicated contents).
+  Example: `curl -o out.pmtiles http://127.0.0.1:8931/pmtiles/<layer-id>.pmtiles`
+- `GET /api/pmtiles` — endpoint documentation and collection list (JSON).
+- Single-range requests are supported (206), so pmtiles.js / MapLibre GL
+  protocol handlers can stream the archive.
+- Limitations (cannot_judge): features without geometry are excluded and
+  never guessed; a collection with no geometry, `max_zoom` outside 0–14, or
+  a tile count over the 8192 cap returns `cannot_judge` JSON — never an
+  empty archive, and never "safe". Geometry is not clipped/simplified
+  beyond the existing MVT encoder. Self-tested locally only, not certified.
+- Homepage language switcher: 繁體中文 / English / 日本語 / 한국어 /
+  Français / Deutsch (`?lang=ja|ko|fr|de`, persisted in localStorage).
+  Partial translation: homepage main copy only; untranslated content stays
+  in Traditional Chinese / English and is labelled as such in the UI.
