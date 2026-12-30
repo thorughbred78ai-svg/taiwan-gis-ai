@@ -2,8 +2,7 @@
 //! 原則：只依實際圖層資料回答、附來源、無資料明示無法判讀不編造；
 //! 操作白名單，危險操作需 confirm=true。公開 MIT。
 #[cfg(feature = "mimalloc")]
-#[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+service_core::define_global_allocator!();
 
 use axum::{extract::{Path, Query, State}, http::{header, StatusCode}, response::{Html, IntoResponse, Response}, routing::{get, post}, Json, Router};
 mod i18n_layers;
@@ -350,31 +349,10 @@ pub async fn run() {
     let idle_secs: u64 = std::env::var("IDLE_TIMEOUT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(600);
     spawn_idle_watchdog(&state, idle_secs);
     let app = build_router(state);
-    #[cfg(unix)]
-    let listener = if std::env::var("LISTEN_FDS").map(|v| v != "0").unwrap_or(false) {
-        use std::os::unix::io::FromRawFd;
-        let std_listener = unsafe { std::net::TcpListener::from_raw_fd(3) };
-        if let Err(e) = std_listener.set_nonblocking(true) {
-            eprintln!("taiwan-gis-ai: socket-activation listener error: {e}");
-            std::process::exit(1);
-        }
-        match tokio::net::TcpListener::from_std(std_listener) {
-            Ok(l) => l,
-            Err(e) => { eprintln!("taiwan-gis-ai: socket-activation listener error: {e}"); std::process::exit(1); }
-        }
-    } else {
-        let port = match parse_port(std::env::var("PORT").ok().as_deref()) {
-            Ok(p) => p,
-            Err(e) => { eprintln!("taiwan-gis-ai: {e}"); std::process::exit(2); }
-        };
-        let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
-        match tokio::net::TcpListener::bind(&addr).await {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!("taiwan-gis-ai: cannot bind {addr}: {e} (already in use? set PORT or BIND_ADDR to a free address)");
-                std::process::exit(1);
-            }
-        }
+    let addr = service_core::bind_from_env(8931);
+    let listener = match service_core::runtime::make_listener(&addr).await {
+        Ok(v) => v,
+        Err(e) => { eprintln!("error: cannot bind {addr}: {e} (address already in use or invalid; set PORT or BIND_ADDR to a free address)"); std::process::exit(1); }
     };
     #[cfg(not(unix))]
     let listener = {
@@ -603,19 +581,13 @@ async fn report(State(state): State<AppState>, Json(req): Json<ReportReq>) -> im
 // snapshot (upstream features mostly carry no id) and may change when
 // the upstream layer refreshes.
 fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-        .replace('"', "&quot;").replace('\'', "&apos;")
+    tw_data_utils::xml_escape(s)
 }
 fn parse_bbox(s: &str) -> Option<(f64, f64, f64, f64)> {
-    // lon,lat order (OGC / CRS:84)
-    let bb = parse_bbox_raw(s)?;
-    if bb.0 >= -180.0 && bb.2 <= 180.0 && bb.1 >= -90.0 && bb.3 <= 90.0 { Some(bb) } else { None }
+    ogc_features::parse_bbox_tuple(s)
 }
 fn parse_bbox_raw(s: &str) -> Option<(f64, f64, f64, f64)> {
-    let v: Vec<f64> = s.split(',').map(|x| x.trim().parse::<f64>()).collect::<Result<_, _>>().ok()?;
-    if v.len() >= 4 && v.iter().all(|x| x.is_finite()) && v[0] < v[2] && v[1] < v[3] {
-        Some((v[0], v[1], v[2], v[3]))
-    } else { None }
+    ogc_features::parse_bbox_tuple(s)
 }
 fn geom_bbox(geom: &Value) -> Option<[f64; 4]> {
     fn walk(v: &Value, bb: &mut [f64; 4], found: &mut bool) {
@@ -748,9 +720,7 @@ async fn ogc_landing(State(state): State<AppState>) -> Json<Value> {
 async fn ogc_conformance(State(state): State<AppState>) -> Json<Value> {
     state.touch();
     // Only classes actually implemented (no OpenAPI document is served).
-    Json(json!({"conformsTo": [
-        "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-        "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson"]}))
+    Json(json!({"conformsTo": ogc_features::CONFORMANCE_CORE_GEOJSON}))
 }
 async fn ogc_collections(State(state): State<AppState>) -> Response {
     state.touch();
