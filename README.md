@@ -1,5 +1,8 @@
 # Taiwan GIS AI — Ask your map, locally
 
+<!-- hh-flagship-demo-v1 -->
+> **Static hosted demo:** [https://thorughbred78ai-svg.github.io/flagship-demo.html#taiwan-gis-ai](https://thorughbred78ai-svg.github.io/flagship-demo.html#taiwan-gis-ai) — screenshot + synthetic sample output, no backend/live data. **Local trial:** `cargo run --release` → http://127.0.0.1:8931
+
 > **Pain point:** GIS layers are hard to read and cloud AI sends your data away. Taiwan GIS AI connects 114 realtime Taiwan GIS layers (weather, water, alerts, Taoyuan open data) to a **local Ollama model** for Q&A, summaries and automatic reports — data never leaves your machine, no cloud key.
 
 **One-line install:** `git clone https://github.com/thorughbred78ai-svg/taiwan-gis-ai && cd taiwan-gis-ai && cargo run --release` → http://127.0.0.1:8931
