@@ -5,13 +5,15 @@
 service_core::define_global_allocator!();
 
 use axum::{extract::{Path, Query, State}, http::{header, HeaderMap, StatusCode}, response::{Html, IntoResponse, Response}, routing::{get, post}, Json, Router};
+mod ai_feature;
+mod ai_status;
 mod geo_formats;
 mod pmtiles;
 mod i18n_layers;
 pub mod telemetry;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{collections::{BTreeMap, HashMap}, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, HashMap}, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
 const HUB: &str = "http://127.0.0.1:18790";
 const OLLAMA: &str = "http://127.0.0.1:11435";
@@ -20,7 +22,7 @@ const ACTIONS: [&str; 4] = ["load_layer", "query_stats", "refresh_cache", "hub_r
 const DANGEROUS: [&str; 2] = ["refresh_cache", "hub_refresh_basemaps"];
 
 #[derive(Clone)]
-struct AppState { cache: Arc<Mutex<Option<(Instant, Value)>>>, last: Arc<Mutex<Instant>>,
+struct AppState { ai_enabled: Arc<AtomicBool>, cache: Arc<Mutex<Option<(Instant, Value)>>>, last: Arc<Mutex<Instant>>,
     geo_cache: Arc<Mutex<HashMap<String, (Instant, Value, Value)>>> }
 impl AppState { fn touch(&self){ *self.last.lock().unwrap() = Instant::now(); } }
 
@@ -288,6 +290,15 @@ async fn action(State(state): State<AppState>, Json(req): Json<ActionReq>) -> im
 
 const INDEX: &str = include_str!("index.html");
 
+async fn ai_status_h(State(s): State<AppState>) -> Json<Value> { s.touch(); Json(ai_feature::status(s.ai_enabled.load(Ordering::Relaxed), "127.0.0.1:11435")) }
+async fn ai_start_h(State(s): State<AppState>) -> Json<Value> { s.touch(); s.ai_enabled.store(true, Ordering::Relaxed); Json(ai_feature::status(true, "127.0.0.1:11435")) }
+async fn ai_stop_h(State(s): State<AppState>) -> Json<Value> { s.touch(); s.ai_enabled.store(false, Ordering::Relaxed); Json(ai_feature::status(false, "127.0.0.1:11435")) }
+async fn ai_task_h(State(s): State<AppState>, Json(req): Json<Value>) -> Json<Value> {
+    s.touch();
+    let enabled = s.ai_enabled.load(Ordering::Relaxed);
+    Json(tokio::task::spawn_blocking(move || ai_feature::run_task(enabled, &req, "Taiwan GIS layers and realtime geospatial data", "127.0.0.1:11435")).await
+        .unwrap_or_else(|_| json!({"status":"cannot_judge","cannot_judge":true,"reason":"task_panicked"})))
+}
 fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/", get(|| async { Html(INDEX) }))
@@ -309,6 +320,10 @@ fn build_router(state: AppState) -> Router {
         .route("/api/ask", post(ask))
         .route("/api/action", post(action))
         .route("/api/report", post(report))
+        .route("/api/ai/status", get(ai_status_h))
+        .route("/api/ai/start", post(ai_start_h))
+        .route("/api/ai/stop", post(ai_stop_h))
+        .route("/api/ai/task", post(ai_task_h))
         .route("/ogc", get(ogc_landing))
         .route("/ogc/conformance", get(ogc_conformance))
         .route("/ogc/collections", get(ogc_collections))
@@ -334,7 +349,7 @@ fn build_router(state: AppState) -> Router {
 }
 
 fn new_state() -> AppState {
-    AppState { cache: Arc::new(Mutex::new(None)), last: Arc::new(Mutex::new(Instant::now())),
+    AppState { ai_enabled: Arc::new(AtomicBool::new(std::env::var("AI_ENABLED").map(|v| v.trim()!="0").unwrap_or(true))), cache: Arc::new(Mutex::new(None)), last: Arc::new(Mutex::new(Instant::now())),
         geo_cache: Arc::new(Mutex::new(HashMap::new())) }
 }
 
