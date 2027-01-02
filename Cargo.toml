@@ -9,7 +9,7 @@ repository = "https://github.com/thorughbred78ai-svg/taiwan-gis-ai"
 homepage = "https://thorughbred78ai-svg.github.io/"
 documentation = "https://docs.rs/taiwan-gis-ai"
 keywords = ["gis", "taiwan", "ollama", "geospatial", "ogc"]
-exclude = ["src-tauri/**", "desktop-dist/**"]
+exclude = ["src-tauri/**", "desktop-dist/**", "Cargo.lock.before-v0.1.0"]
 categories = ["command-line-utilities", "web-programming::http-server"]
 
 [features]
