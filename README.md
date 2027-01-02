@@ -9,6 +9,24 @@
 
 ![screenshot](docs/screenshot.png)
 
+## Architecture
+
+![Taiwan GIS AI architecture: 114 realtime Taiwan GIS layers from the RustGIS Hub catalog feed a Rust axum service with layer statistics and OGC/WFS/WMS interfaces, answering through a local Ollama model and a bilingual browser UI; data stays on-device.](docs/architecture.png)
+
+<details>
+<summary>Architecture diagram source (Mermaid)</summary>
+
+```mermaid
+flowchart LR
+  LAYERS[114 realtime GIS layers] --> SVC[Rust axum service]
+  SVC --> OGC[OGC Features / WFS / WMS]
+  SVC --> AI[Local Ollama qwen3.5]
+  AI --> UI[Bilingual browser UI + reports]
+```
+
+</details>
+
+
 **Ecosystem:** [Gov Data MCP](https://github.com/thorughbred78ai-svg/taiwan-gov-data-mcp) · [Showcase](https://thorughbred78ai-svg.github.io/) · [All projects](https://github.com/thorughbred78ai-svg)
 
 ---
