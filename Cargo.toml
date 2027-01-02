@@ -6,6 +6,8 @@ description = "台灣 GIS + 本機 Ollama AI 問答與自動報告 / Taiwan GIS 
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/thorughbred78ai-svg/taiwan-gis-ai"
+homepage = "https://thorughbred78ai-svg.github.io/"
+documentation = "https://docs.rs/taiwan-gis-ai"
 keywords = ["gis", "taiwan", "ollama", "geospatial", "ogc"]
 exclude = ["src-tauri/**", "desktop-dist/**"]
 categories = ["command-line-utilities", "web-programming::http-server"]
@@ -42,3 +44,7 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[package.metadata.docs.rs]
+features = []
+no-default-features = true

@@ -99,6 +99,8 @@ fn find_layer<'a>(layers: &'a Value, id: &str) -> Option<&'a Value> {
 /// GeoJSON 統計：feature 數、幾何型別、bbox、屬性鍵、樣本（截斷）
 /// GeoJSON statistics: feature count, geometry types, bbox,
 /// property keys, samples. Public for benchmarks/property tests.
+/// Summarises a GeoJSON value: feature count, geometry types, bbox
+/// and property keys. Missing data is reported, never fabricated.
 pub fn geojson_stats(gj: &Value) -> Value {
     let features = gj.get("features").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut geom: BTreeMap<String, usize> = BTreeMap::new();
@@ -618,6 +620,16 @@ fn xml_escape(s: &str) -> String {
 }
 /// Parse `min_lon,min_lat,max_lon,max_lat`. Public for
 /// benchmarks/property tests.
+/// Parses a `min_lon,min_lat,max_lon,max_lat` bounding box.
+///
+/// Returns `None` for malformed input or inverted ranges — callers
+/// must treat `None` as cannot-judge, never as an empty/safe area.
+///
+/// ```
+/// let bb = taiwan_gis_ai::parse_bbox("121.0,24.5,122.0,25.5");
+/// assert!(bb.is_some());
+/// assert!(taiwan_gis_ai::parse_bbox("bad").is_none());
+/// ```
 pub fn parse_bbox(s: &str) -> Option<(f64, f64, f64, f64)> {
     ogc_features::parse_bbox_tuple(s)
 }
