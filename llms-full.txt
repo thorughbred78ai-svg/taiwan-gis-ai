@@ -1,0 +1,46 @@
+# Taiwan GIS AI — llms-full.txt
+
+Taiwan GIS with local Ollama AI: 114 realtime Taiwan GIS layers (weather, water, alerts, open data) with on-device Q&A, summaries and automatic reports; no cloud key, data stays on your machine.
+
+Source note: compiled from README.md and docs/ in this repository; follow links for full text. Creator: HHHuang. License: MIT.
+
+## Install / run
+
+    git clone https://github.com/thorughbred78ai-svg/taiwan-gis-ai && cd taiwan-gis-ai
+    cargo run --release  # http://127.0.0.1:8931 (requires local Ollama)
+
+## Architecture
+
+- Diagram: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/architecture.png
+- README: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/README.md
+
+## Use cases / When to use
+
+- Ask questions about Taiwan GIS layers without sending data to a cloud AI.
+- Generate local summaries and reports from weather, water and alert layers.
+- Explore OGC/WFS/WMS interfaces over Taiwan realtime layers.
+
+Not for: Not a replacement for professional GIS judgement; AI output needs expert review and missing data is cannot_judge.
+
+## Documentation index
+
+- docs/AI.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/AI.md
+- docs/API.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/API.md
+- docs/AUDIT.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/AUDIT.md
+- docs/BENCHMARK.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/BENCHMARK.md
+- docs/BUILD.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/BUILD.md
+- docs/DEMO.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/DEMO.md
+- docs/GEO-FORMATS.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/GEO-FORMATS.md
+- docs/OBSERVABILITY.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/OBSERVABILITY.md
+- docs/PERSONAL-DATA-PROTECTION.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/PERSONAL-DATA-PROTECTION.md
+- docs/PRIVACY.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/PRIVACY.md
+- docs/PROMOTION-DRAFTS.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/PROMOTION-DRAFTS.md
+- docs/SBOM.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/SBOM.md
+- docs/SIGNING.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/SIGNING.md
+- docs/SPEC-COMPLIANCE.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/SPEC-COMPLIANCE.md
+- docs/STRENGTHS.md: https://github.com/thorughbred78ai-svg/taiwan-gis-ai/blob/main/docs/STRENGTHS.md
+
+## Limits
+
+Not a replacement for professional GIS judgement; AI output needs expert review and missing data is cannot_judge.
+Missing or unavailable data is reported as cannot_judge — never as safe, good, or zero. AI output requires professional judgement.

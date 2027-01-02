@@ -9,6 +9,14 @@
 
 ![screenshot](docs/screenshot.png)
 
+## Use cases / When to use
+
+- Ask questions about Taiwan GIS layers without sending data to a cloud AI.
+- Generate local summaries and reports from weather, water and alert layers.
+- Explore OGC/WFS/WMS interfaces over Taiwan realtime layers.
+
+Not for: Not a replacement for professional GIS judgement; AI output needs expert review and missing data is cannot_judge.
+
 ## Architecture
 
 ![Taiwan GIS AI architecture: 114 realtime Taiwan GIS layers from the RustGIS Hub catalog feed a Rust axum service with layer statistics and OGC/WFS/WMS interfaces, answering through a local Ollama model and a bilingual browser UI; data stays on-device.](docs/architecture.png)

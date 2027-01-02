@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Taiwan GIS AI"
+authors:
+  - name: "HHHuang"
+license: MIT
+repository-code: "https://github.com/thorughbred78ai-svg/taiwan-gis-ai"
+abstract: "Taiwan GIS with local Ollama AI: 114 realtime Taiwan GIS layers (weather, water, alerts, open data) with on-device Q&A, summaries and automatic reports; no cloud key, data stays on your machine."
+keywords:
+  - "gis"
+  - "taiwan"
+  - "ollama"
+  - "geospatial"
+  - "ogc"
+  - "rust"
+  - "local-ai"
